@@ -1,78 +1,57 @@
---- Returns download information for a specific version
+--- Returns download information for a specific ant version.
+---
+--- Ant release assets are named `ant-<target>.zip`, where <target> matches the
+--- antjs manifest naming (e.g. darwin-aarch64, linux-x64, linux-x64-musl,
+--- windows-x64). mise extracts the .zip automatically; the archive contains a
+--- single `ant` (or `ant.exe`) binary at its root.
+---
 --- Documentation: https://mise.jdx.dev/tool-plugin-development.html#preinstall-hook
---- @param ctx {version: string, runtimeVersion: string} Context
---- @return table Version and download information
+--- @param ctx PreInstallCtx Context (version, runtimeVersion)
+--- @return PreInstallResult Version and download information
 function PLUGIN:PreInstall(ctx)
     local version = ctx.version
-    -- ctx.runtimeVersion contains the full version string if needed
+    local target = get_target()
 
-    -- Example 1: Simple binary download
-    -- local url = "https://github.com/<GITHUB_USER>/<GITHUB_REPO>/releases/download/v" .. version .. "/<TOOL>-linux-amd64"
-
-    -- Example 2: Platform-specific binary
-    -- local platform = get_platform() -- Uncomment the helper function below
-    -- local url = "https://github.com/<GITHUB_USER>/<GITHUB_REPO>/releases/download/v" .. version .. "/<TOOL>-" .. platform
-
-    -- Example 3: Archive (tar.gz, zip) - mise will extract automatically
-    -- local url = "https://github.com/<GITHUB_USER>/<GITHUB_REPO>/releases/download/v" .. version .. "/<TOOL>-" .. version .. "-linux-amd64.tar.gz"
-
-    -- Example 4: Raw file from repository
-    -- local url = "https://raw.githubusercontent.com/<GITHUB_USER>/<GITHUB_REPO>/" .. version .. "/bin/<TOOL>"
-
-    -- Replace with your actual download URL pattern
-    local url = "https://example.com/<TOOL>/releases/download/" .. version .. "/<TOOL>"
-
-    -- Optional: Fetch checksum for verification
-    -- local sha256 = fetch_checksum(version) -- Implement if checksums are available
+    local url = "https://github.com/theMackabu/ant/releases/download/v" .. version .. "/ant-" .. target .. ".zip"
 
     return {
         version = version,
         url = url,
-        -- sha256 = sha256, -- Optional but recommended for security
-        note = "Downloading <TOOL> " .. version,
-        -- addition = { -- Optional: download additional components
-        --     {
-        --         name = "component",
-        --         url = "https://example.com/component.tar.gz"
-        --     }
-        -- }
+        note = "Downloading ant " .. version .. " (" .. target .. ")",
     }
 end
 
--- Helper function for platform detection (uncomment and modify as needed)
---[[
-local function get_platform()
-    -- RUNTIME object is provided by mise/vfox
-    -- RUNTIME.osType: "Windows", "Linux", "Darwin"
-    -- RUNTIME.archType: "amd64", "386", "arm64", etc.
+--- Maps the mise runtime platform to an ant release target token.
+--- Handles both lower- and upper-cased RUNTIME fields defensively.
+--- @return string target e.g. "darwin-aarch64", "linux-x64-musl", "windows-x64"
+function get_target() -- luacheck: ignore
+    local os_name = tostring(RUNTIME.osType):lower()
+    local arch = tostring(RUNTIME.archType):lower()
 
-    local os_name = RUNTIME.osType:lower()
-    local arch = RUNTIME.archType
-
-    -- Map to your tool's platform naming convention
-    -- Adjust these mappings based on how your tool names its releases
-    local platform_map = {
-        ["darwin"] = {
-            ["amd64"] = "darwin-amd64",
-            ["arm64"] = "darwin-arm64",
-        },
-        ["linux"] = {
-            ["amd64"] = "linux-amd64",
-            ["arm64"] = "linux-arm64",
-            ["386"] = "linux-386",
-        },
-        ["windows"] = {
-            ["amd64"] = "windows-amd64",
-            ["386"] = "windows-386",
-        }
+    -- Normalize architecture to ant's naming (x64 / aarch64).
+    local arch_map = {
+        amd64 = "x64",
+        x86_64 = "x64",
+        x64 = "x64",
+        arm64 = "aarch64",
+        aarch64 = "aarch64",
     }
-
-    local os_map = platform_map[os_name]
-    if os_map then
-        return os_map[arch] or "linux-amd64"  -- fallback
+    local arch_token = arch_map[arch]
+    if arch_token == nil then
+        error("Unsupported architecture for ant: " .. tostring(RUNTIME.archType))
     end
 
-    -- Default fallback
-    return "linux-amd64"
+    local supported_os = { darwin = true, linux = true, windows = true }
+    if not supported_os[os_name] then
+        error("Unsupported OS for ant: " .. tostring(RUNTIME.osType))
+    end
+
+    local target = os_name .. "-" .. arch_token
+
+    -- Alpine / musl Linux uses a dedicated build.
+    if os_name == "linux" and tostring(RUNTIME.envType):lower() == "musl" then
+        target = target .. "-musl"
+    end
+
+    return target
 end
---]]

@@ -1,81 +1,20 @@
---- Configures environment variables for the installed tool
+--- Exposes the installed ant binary on PATH.
+---
+--- The release archive contains the `ant` (or `ant.exe`) binary at its root, and
+--- mise extracts it straight into the install path — so the install path *is* the
+--- bin directory. Pointing PATH here avoids having to create a bin/ directory and
+--- move the binary into it, which would need POSIX-only shell commands and break
+--- on Windows. See hooks/post_install.lua.
+---
 --- Documentation: https://mise.jdx.dev/tool-plugin-development.html#envkeys-hook
---- @param ctx {path: string, runtimeVersion: string, sdkInfo: table} Context
---- @return table[] List of environment variable definitions
+--- @param ctx EnvKeysCtx Context (path, runtimeVersion, sdkInfo)
+--- @return EnvKey[] List of environment variable definitions
 function PLUGIN:EnvKeys(ctx)
     local mainPath = ctx.path
-    -- local sdkInfo = ctx.sdkInfo[PLUGIN.name]
-    -- local version = sdkInfo.version
-
-    -- Basic configuration (minimum required for most tools)
-    -- This adds the bin directory to PATH so the tool can be executed
     return {
         {
             key = "PATH",
-            value = mainPath .. "/bin",
-        },
-    }
-
-    -- Example: Tool-specific environment variables
-    --[[
-    return {
-        {
-            key = "<TOOL>_HOME",
             value = mainPath,
         },
-        {
-            key = "PATH",
-            value = mainPath .. "/bin",
-        },
-        -- Multiple PATH entries are automatically merged
-        {
-            key = "PATH",
-            value = mainPath .. "/scripts",
-        },
     }
-    --]]
-
-    -- Example: Library paths for compiled tools
-    --[[
-    return {
-        {
-            key = "PATH",
-            value = mainPath .. "/bin",
-        },
-        {
-            key = "LD_LIBRARY_PATH",
-            value = mainPath .. "/lib",
-        },
-        {
-            key = "PKG_CONFIG_PATH",
-            value = mainPath .. "/lib/pkgconfig",
-        },
-    }
-    --]]
-
-    -- Example: Platform-specific configuration
-    --[[
-    local env_vars = {
-        {
-            key = "PATH",
-            value = mainPath .. "/bin",
-        },
-    }
-
-    -- RUNTIME object is provided by mise/vfox
-    if RUNTIME.osType == "Darwin" then
-        table.insert(env_vars, {
-            key = "DYLD_LIBRARY_PATH",
-            value = mainPath .. "/lib",
-        })
-    elseif RUNTIME.osType == "Linux" then
-        table.insert(env_vars, {
-            key = "LD_LIBRARY_PATH",
-            value = mainPath .. "/lib",
-        })
-    end
-    -- Windows doesn't use these library path variables
-
-    return env_vars
-    --]]
 end

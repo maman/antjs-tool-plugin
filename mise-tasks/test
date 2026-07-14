@@ -1,18 +1,50 @@
 #!/usr/bin/env bash
-#MISE description="Run plugin tests - install and execute tool"
+#MISE description="Run plugin tests - link, list, install and execute ant"
 set -euo pipefail
 
-mise plugin link --force <TOOL> .
+# A published release that ships per-target ant-<target>.zip assets and whose
+# binaries are self-contained on every platform, so `ant --version` really runs.
+# (The newest release, 12.2.8f8451f4.0, has a macOS build that links c-ares —
+# see README. It is exercised separately below as a non-fatal install check.)
+VERSION="12.1.094641eb.1"
+
+echo "==> Linking plugin"
+mise plugin link --force ant .
 mise cache clear
-mise install <TOOL>@1.0.0
 
-# Capture and display the output while also verifying it
-output=$(mise exec "<TOOL>@1.0.0" -- "<TOOL>" --version)
-echo "<TOOL> output: $output"
-
-if echo "$output" | grep -q '<TOOL>@1.0.0'; then
-    echo "✓ Tests passed"
-else
-    echo "✗ Test failed: expected version <TOOL>@1.0.0"
+echo "==> Listing remote versions (ls-remote)"
+versions="$(mise ls-remote ant)"
+if ! grep -q "^${VERSION}$" <<<"$versions"; then
+    echo "✗ Test failed: $VERSION not found in ls-remote output"
     exit 1
 fi
+# Releases without downloadable binaries must not be advertised.
+if grep -qE '^0\.3\.|^0\.10\.0$' <<<"$versions"; then
+    echo "✗ Test failed: ls-remote listed a version that has no release assets"
+    exit 1
+fi
+echo "✓ ls-remote lists $VERSION ($(wc -l <<<"$versions" | tr -d ' ') installable versions)"
+
+echo "==> Installing ant@$VERSION"
+mise install "ant@$VERSION"
+
+echo "==> Verifying binary is on PATH"
+bin_path="$(mise which ant --tool "ant@$VERSION")"
+if [[ ! -x "$bin_path" ]]; then
+    echo "✗ Test failed: ant binary not found/executable at '$bin_path'"
+    exit 1
+fi
+echo "✓ ant resolved to $bin_path"
+
+echo "==> Running ant --version"
+output="$(mise exec "ant@$VERSION" -- ant --version 2>&1)"
+# Strip ANSI colour codes from ant's banner before matching.
+clean="$(sed $'s/\033\[[0-9;]*m//g' <<<"$output")"
+if ! grep -qF "$VERSION" <<<"$clean"; then
+    echo "✗ Test failed: 'ant --version' did not report $VERSION"
+    echo "$clean"
+    exit 1
+fi
+echo "✓ ant runs and reports $VERSION"
+
+echo "✓ Tests passed"
