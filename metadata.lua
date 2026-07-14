@@ -3,8 +3,10 @@
 -- Documentation: https://mise.jdx.dev/tool-plugin-development.html#metadata-lua
 
 PLUGIN = { -- luacheck: ignore
-    -- Tool name (lowercase, no spaces). Installs the `ant` JavaScript runtime.
-    name = "ant",
+    -- Plugin identifier (lowercase, no spaces), i.e. `mise use antjs@<version>`.
+    -- Note this is deliberately NOT the binary name: the plugin is `antjs`, but
+    -- the executable it installs (and that users run) is `ant`.
+    name = "antjs",
 
     -- Plugin version (not the tool version).
     version = "1.0.0",

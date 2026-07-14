@@ -9,20 +9,24 @@ rolling "latest" you get from the official install script.
 ## Install
 
 ```bash
-mise plugin install ant https://github.com/maman/antjs-tool-plugin
+mise plugin install antjs https://github.com/maman/antjs-tool-plugin
 ```
 
 ## Usage
 
 ```bash
-mise ls-remote ant                    # list installable versions
-mise use ant@12.1.094641eb.1          # pin in ./mise.toml
-mise use -g ant@latest                # newest release, globally
+mise ls-remote antjs                    # list installable versions
+mise use antjs@12.1.094641eb.1          # pin in ./mise.toml
+mise use -g antjs@latest                # newest release, globally
 ant --version
 ```
 
+> **The plugin is `antjs`; the binary is `ant`.** You manage versions with
+> `mise use antjs@…`, but the executable it puts on your `PATH` — and the command
+> you actually run — is `ant`.
+
 Versions are GitHub release tags with the leading `v` stripped — tag
-`v12.1.094641eb.1` becomes `ant@12.1.094641eb.1`.
+`v12.1.094641eb.1` becomes `antjs@12.1.094641eb.1`.
 
 Only releases that actually ship binaries are listed. Upstream has 37 tags but
 just **14** carry downloadable assets; the rest would 404 on install, so the
@@ -77,11 +81,11 @@ Linux and Windows builds do not link c-ares.
 ## Development
 
 ```bash
-mise plugin link --force ant .   # link this checkout
-mise run test                    # link, ls-remote, install, execute
-mise run lint                    # stylua + lua-language-server + actionlint (hk)
-mise run ci                      # lint + test
-mise --debug install ant@12.1.094641eb.1
+mise plugin link --force antjs .   # link this checkout
+mise run test                      # link, ls-remote, install, execute
+mise run lint                      # stylua + lua-language-server + actionlint (hk)
+mise run ci                        # lint + test
+mise --debug install antjs@12.1.094641eb.1
 ```
 
 `mise run test` pins a version that genuinely executes, so it proves ant *runs*
