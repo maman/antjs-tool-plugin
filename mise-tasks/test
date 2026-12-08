@@ -6,11 +6,37 @@ set -euo pipefail
 PLUGIN="antjs"
 BIN="ant"
 
-# A published release that ships per-target ant-<target>.zip assets and whose
-# binaries are self-contained on every platform, so `ant --version` really runs.
-# (The newest release, 12.2.8f8451f4.0, has a macOS build that links c-ares —
-# see README. It is exercised separately as a non-fatal install check.)
-VERSION="12.1.094641eb.1"
+VERSION="17.1.b2627520.0"
+
+NO_ASSETS_VERSION="0.10.0.1777368030"
+
+strip_ansi() {
+    sed $'s/\033\\[[0-9;]*m//g'
+}
+
+install_and_run() {
+    local requested="$1" expected="$2"
+
+    echo "==> Installing $PLUGIN@$requested"
+    mise install "$PLUGIN@$requested"
+
+    local bin_path
+    bin_path="$(mise which "$BIN" --tool "$PLUGIN@$requested")"
+    if [[ ! -x "$bin_path" ]]; then
+        echo "✗ Test failed: $BIN binary not found/executable at '$bin_path'"
+        exit 1
+    fi
+    echo "✓ $BIN resolved to $bin_path"
+
+    local output
+    output="$(mise exec "$PLUGIN@$requested" -- "$BIN" --version 2>&1 | strip_ansi)"
+    if ! grep -qF "$expected" <<<"$output"; then
+        echo "✗ Test failed: '$BIN --version' did not report $expected"
+        echo "$output"
+        exit 1
+    fi
+    echo "✓ $BIN runs and reports $expected"
+}
 
 echo "==> Linking plugin"
 mise plugin link --force "$PLUGIN" .
@@ -23,32 +49,41 @@ if ! grep -q "^${VERSION}$" <<<"$versions"; then
     exit 1
 fi
 # Releases without downloadable binaries must not be advertised.
-if grep -qE '^0\.3\.|^0\.10\.0$' <<<"$versions"; then
+if grep -qE '^0\.3\.|^0\.10\.0\.' <<<"$versions"; then
     echo "✗ Test failed: ls-remote listed a version that has no release assets"
     exit 1
 fi
 echo "✓ ls-remote lists $VERSION ($(wc -l <<<"$versions" | tr -d ' ') installable versions)"
 
-echo "==> Installing $PLUGIN@$VERSION"
-mise install "$PLUGIN@$VERSION"
+install_and_run "$VERSION" "$VERSION"
 
-echo "==> Verifying binary is on PATH"
-bin_path="$(mise which "$BIN" --tool "$PLUGIN@$VERSION")"
-if [[ ! -x "$bin_path" ]]; then
-    echo "✗ Test failed: $BIN binary not found/executable at '$bin_path'"
+latest="$(mise latest "$PLUGIN")"
+if [[ -z "$latest" ]]; then
+    echo "✗ Test failed: could not resolve the latest version"
     exit 1
 fi
-echo "✓ $BIN resolved to $bin_path"
+install_and_run "latest" "$latest"
 
-echo "==> Running $BIN --version"
-output="$(mise exec "$PLUGIN@$VERSION" -- "$BIN" --version 2>&1)"
-# Strip ANSI colour codes from ant's banner before matching.
-clean="$(sed $'s/\033\[[0-9;]*m//g' <<<"$output")"
-if ! grep -qF "$VERSION" <<<"$clean"; then
-    echo "✗ Test failed: '$BIN --version' did not report $VERSION"
-    echo "$clean"
+if ! grep -q "^canary$" <<<"$versions"; then
+    echo "✗ Test failed: canary not found in ls-remote output"
     exit 1
 fi
-echo "✓ $BIN runs and reports $VERSION"
+if [[ "$latest" == "canary" ]]; then
+    echo "✗ Test failed: latest resolved to canary"
+    exit 1
+fi
+install_and_run "canary" "(canary)"
+
+echo "==> Installing a release without binaries must fail clearly"
+if output="$(mise install "$PLUGIN@$NO_ASSETS_VERSION" 2>&1)"; then
+    echo "✗ Test failed: $NO_ASSETS_VERSION installed although it has no assets"
+    exit 1
+fi
+if ! grep -qE "without downloadable binaries|has no build for" <<<"$output"; then
+    echo "✗ Test failed: unhelpful error for a release without assets"
+    echo "$output"
+    exit 1
+fi
+echo "✓ $NO_ASSETS_VERSION is rejected with a clear message"
 
 echo "✓ Tests passed"
