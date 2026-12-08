@@ -84,9 +84,6 @@ its SHA-256 digest — so the download is checksum-verified before it is
 extracted. A version that does not exist, or has no build for your platform,
 fails up front with a clear message.
 
-Windows on ARM has no native build; it gets `windows-x64`, which runs under
-Windows' x64 emulation.
-
 mise extracts the zip automatically. The archive holds a
 single `ant` (or `ant.exe`) binary at its **root**, so the install directory *is*
 the bin directory — `env_keys` just puts it on `PATH`. Nothing is moved or

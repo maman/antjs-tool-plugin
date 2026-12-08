@@ -29,9 +29,6 @@ function M.target()
         error("Unsupported architecture for ant: " .. tostring(RUNTIME.archType))
     end
 
-    if os_name == "windows" then
-        return "windows-x64"
-    end
     if os_name == "linux" and tostring(RUNTIME.envType):lower() == "musl" then
         return "linux-" .. arch .. "-musl"
     end
